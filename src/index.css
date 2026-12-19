@@ -1,0 +1,229 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* Night sea */
+  --color-abyss: #081219;
+  --color-sea: #0d1b22;
+  --color-harbor: #14262f;
+  --color-tile: #1b313c;
+  --color-tile-hi: #26434f;
+  --color-line: rgb(224 179 84 / 0.2);
+  --color-line-soft: rgb(154 176 184 / 0.14);
+
+  /* Ink */
+  --color-ink: #f4ede0;
+  --color-mute: #9ab0b8;
+  --color-faint: #64808b;
+
+  /* Brass and resources */
+  --color-gold: #e0b354;
+  --color-gold-deep: #b98a2e;
+  --color-brick: #d1603d;
+  --color-wood: #3fa56f;
+  --color-ore: #8fa3b5;
+  --color-silver: #c3cfd6;
+
+  /* The Gazette */
+  --color-paper: #f5ebd5;
+  --color-paper-dim: #e9dcc0;
+  --color-press: #182a32;
+  --color-vermilion: #c7432e;
+
+  --ease-settle: cubic-bezier(0.2, 0.9, 0.25, 1.1);
+}
+
+@layer base {
+  html {
+    background: var(--color-abyss);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+    scrollbar-color: var(--color-tile-hi) transparent;
+  }
+
+  body {
+    min-height: 100dvh;
+    background:
+      radial-gradient(120% 60% at 50% -10%, rgb(43 110 140 / 0.28), transparent 60%),
+      radial-gradient(80% 50% at 100% 100%, rgb(224 179 84 / 0.06), transparent 60%),
+      linear-gradient(var(--color-sea), var(--color-abyss));
+    background-attachment: fixed;
+  }
+
+  /* Chart-paper contour lines, very faint, under everything. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    opacity: 0.5;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='150' viewBox='0 0 260 150'%3E%3Cg fill='none' stroke='%239AB0B8' stroke-opacity='.055'%3E%3Cpath d='M0 30c40-22 90-22 130 0s90 22 130 0M0 80c40-22 90-22 130 0s90 22 130 0M0 130c40-22 90-22 130 0s90 22 130 0'/%3E%3C/g%3E%3C/svg%3E");
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  ::selection {
+    background: rgb(224 179 84 / 0.35);
+  }
+}
+
+@layer components {
+  .card {
+    background: linear-gradient(180deg, rgb(27 49 60 / 0.72), rgb(20 38 47 / 0.9));
+    border: 1px solid var(--color-line);
+    border-radius: 1.25rem;
+    box-shadow:
+      0 1px 0 rgb(244 237 224 / 0.04) inset,
+      0 18px 40px -24px rgb(0 0 0 / 0.8);
+  }
+
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--color-gold);
+  }
+
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+
+  .display {
+    font-family: var(--font-display);
+    font-variation-settings: 'opsz' 144;
+    letter-spacing: -0.02em;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0 1.1rem;
+    border-radius: 999px;
+    font-weight: 650;
+    font-size: 0.92rem;
+    transition:
+      transform 0.15s var(--ease-settle),
+      background 0.15s,
+      opacity 0.15s;
+  }
+  .btn:active {
+    transform: scale(0.97);
+  }
+  .btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .btn-gold {
+    color: #1a1405;
+    background: linear-gradient(180deg, #f0cb78, var(--color-gold) 55%, var(--color-gold-deep));
+    box-shadow:
+      0 1px 0 rgb(255 255 255 / 0.5) inset,
+      0 10px 24px -10px rgb(224 179 84 / 0.6);
+  }
+  .btn-ghost {
+    color: var(--color-ink);
+    background: rgb(244 237 224 / 0.06);
+    border: 1px solid var(--color-line-soft);
+  }
+  .btn-ghost:hover {
+    background: rgb(244 237 224 / 0.1);
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.25rem;
+    padding: 0 0.85rem;
+    border-radius: 999px;
+    border: 1px solid var(--color-line-soft);
+    background: rgb(244 237 224 / 0.04);
+    color: var(--color-mute);
+    font-size: 0.82rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition:
+      background 0.15s,
+      color 0.15s,
+      border-color 0.15s;
+  }
+  .chip[aria-pressed='true'],
+  .chip[aria-selected='true'] {
+    color: #1a1405;
+    background: var(--color-gold);
+    border-color: var(--color-gold);
+  }
+
+  /* The Gazette: ivory newsprint with a little grain. */
+  .paper {
+    color: var(--color-press);
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .16 0 0 0 0 .2 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
+      linear-gradient(170deg, #f8f0dd, var(--color-paper) 40%, var(--color-paper-dim));
+    box-shadow:
+      0 30px 60px -30px rgb(0 0 0 / 0.9),
+      0 2px 0 rgb(255 255 255 / 0.6) inset;
+  }
+  .paper-rule {
+    border: 0;
+    height: 5px;
+    border-top: 2px solid var(--color-press);
+    border-bottom: 1px solid var(--color-press);
+  }
+
+  .scroll-x {
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .scroll-x::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes drop-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.drop-in {
+  animation: drop-in 0.5s var(--ease-settle) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

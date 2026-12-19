@@ -1,0 +1,22 @@
+rules_version = '2';
+
+// For going back to the old site only (see "Rolling back" in the README). The old site has no crew
+// key, so games and totals are open again, exactly as they were before the new app. The crew-key
+// hash and the list of linked devices stay shut, so rolling back does not expose them.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /games/{gameId} {
+      allow read, write: if true;
+    }
+    match /stats/{document} {
+      allow read, write: if true;
+    }
+    match /config/{document} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

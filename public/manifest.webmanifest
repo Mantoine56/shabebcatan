@@ -1,0 +1,10 @@
+{
+  "name": "Shabeb Catan",
+  "short_name": "Shabeb",
+  "description": "The official record of the Shabeb Catan league.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0D1B22",
+  "theme_color": "#0D1B22",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

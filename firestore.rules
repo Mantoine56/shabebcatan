@@ -1,0 +1,130 @@
+rules_version = '2';
+
+// Shabeb Catan. Anyone can read the league. Writing needs a device that has been linked with the
+// crew key: the device stores the key's SHA-256 in devices/{uid}, and these rules compare it with
+// the hash in private/access, which no client can read. Rotating that hash unlinks every device.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function crewHash() {
+      return get(/databases/$(database)/documents/private/access).data.tableKeyHash;
+    }
+
+    function isCrew() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/devices/$(request.auth.uid))
+        && get(/databases/$(database)/documents/devices/$(request.auth.uid)).data.keyHash == crewHash();
+    }
+
+    // An ISO timestamp as written by Date.toISOString(), e.g. 2026-12-18T02:04:46.873Z
+    function isTimestamp(value) {
+      return value is string
+        && value.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]([.][0-9]{1,6})?Z$');
+    }
+
+    // The same test the app applies before it will count a player: something in it, not too long,
+    // no leading double underscore, and not the name of something every JavaScript object has.
+    function isPlayerName(name) {
+      return name is string
+        && name.size() <= 60
+        && name.matches('.*[^\\s\\p{Z}\\x{FEFF}].*')
+        && !name.matches('__.*')
+        && !(name in ['constructor', 'hasOwnProperty', 'isPrototypeOf', 'propertyIsEnumerable', 'toLocaleString', 'toString', 'valueOf']);
+    }
+
+    // Seat i is either empty or holds a usable player name.
+    function isName(players, i) {
+      return players.size() <= i || isPlayerName(players[i]);
+    }
+
+    function validGame(game) {
+      return game.keys().hasOnly(['date', 'players', 'winner', 'secondPlaces', 'secondRecorded', 'note', 'verified', 'updatedAt', 'deletedAt'])
+        && isTimestamp(game.date)
+        && game.players is list
+        && game.players.size() >= 3
+        && game.players.size() <= 6
+        && game.players.toSet().size() == game.players.size()
+        && isName(game.players, 0) && isName(game.players, 1) && isName(game.players, 2)
+        && isName(game.players, 3) && isName(game.players, 4) && isName(game.players, 5)
+        && game.winner is string
+        && game.winner in game.players
+        && game.secondPlaces is list
+        && game.secondPlaces.size() < game.players.size()
+        && game.secondPlaces.toSet().size() == game.secondPlaces.size()
+        && game.players.hasAll(game.secondPlaces)
+        && !(game.winner in game.secondPlaces)
+        && (!('secondRecorded' in game) || (game.secondRecorded is bool && game.secondRecorded == (game.secondPlaces.size() > 0)))
+        && (!('note' in game) || (game.note is string && game.note.size() <= 200))
+        && (!('verified' in game) || game.verified is bool)
+        && (!('updatedAt' in game) || isRevision(game.updatedAt))
+        && (!('deletedAt' in game) || game.deletedAt == null || isTimestamp(game.deletedAt));
+    }
+
+    // Every change to a game carries a newer revision stamp than the one it replaces. That is what
+    // lets a phone notice that someone else changed the game first, and what stops an old write
+    // being replayed over a newer one.
+    function movesRevisionForward() {
+      return isRevision(request.resource.data.updatedAt)
+        && (!('updatedAt' in resource.data) || request.resource.data.updatedAt > resource.data.updatedAt);
+    }
+
+    // A revision stamp is always written with milliseconds, so that comparing two as text orders them by time.
+    function isRevision(value) {
+      return isTimestamp(value) && value.matches('.*[.][0-9]{3}Z');
+    }
+
+    // Removing, restoring, confirming or annotating a game without touching its result. Allowed even
+    // on the one old game whose stored result would not pass validGame, so it can still be removed.
+    function touchesOnlyNotes() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deletedAt', 'updatedAt', 'verified', 'note'])
+        && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 200))
+        && (!('verified' in request.resource.data) || request.resource.data.verified is bool)
+        && (!('updatedAt' in request.resource.data) || isRevision(request.resource.data.updatedAt))
+        && (!('deletedAt' in request.resource.data) || request.resource.data.deletedAt == null || isTimestamp(request.resource.data.deletedAt));
+    }
+
+    match /games/{gameId} {
+      allow read: if true;
+      // New games get a generated 20-character id. Nothing can be created in the "scroll-" range,
+      // which belongs to the pre-app history bundled with the app.
+      allow create: if isCrew() && gameId.matches('^[A-Za-z0-9]{20}$') && validGame(request.resource.data);
+      allow update: if isCrew() && movesRevisionForward() && (validGame(request.resource.data) || touchesOnlyNotes());
+      // Games are never destroyed. The app hides them by setting deletedAt, and can put them back.
+      allow delete: if false;
+    }
+
+    // The player roster: names, colours, emblems, keyed by player. It can be edited, never removed.
+    match /config/roster {
+      allow read: if true;
+      allow create: if isCrew()
+        && request.resource.data.keys().hasOnly(['players'])
+        && request.resource.data.players is map;
+      // Players can be added and edited but never dropped: every existing entry must still be there.
+      allow update: if isCrew()
+        && request.resource.data.keys().hasOnly(['players'])
+        && request.resource.data.players is map
+        && request.resource.data.players.keys().hasAll(resource.data.players.keys());
+      allow delete: if false;
+    }
+
+    // Totals document used only by the old app. The new app neither reads nor writes it; `npm run
+    // recount` rebuilds it from the games before a rollback, with the old rules restored.
+    match /stats/{document} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /devices/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['keyHash', 'linkedAt'])
+        && request.resource.data.keyHash == crewHash();
+      allow delete: if false;
+    }
+
+    // The crew key hash. Set by hand in the Firebase console; unreadable and unwritable from any app.
+    match /private/{document} {
+      allow read, write: if false;
+    }
+  }
+}
